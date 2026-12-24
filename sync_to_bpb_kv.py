@@ -40,6 +40,13 @@ def main() -> int:
     session = requests.Session()
     session.headers.update({"Authorization": f"Bearer {api_token}"})
 
+    import hashlib
+    fp = hashlib.sha256(api_token.encode("utf-8")).hexdigest()[:10]
+    id_hex = lambda s: len(s) == 32 and all(c in "0123456789abcdefABCDEF" for c in s)
+    print(f"🔍 参数自检：Token 长度={len(api_token)}（SHA256 指纹前10位={fp}）；"
+          f"CF_ACCOUNT_ID 是32位十六进制={id_hex(account_id)}（当前长度={len(account_id)}）；"
+          f"CF_KV_NAMESPACE_ID 是32位十六进制={id_hex(namespace_id)}（当前长度={len(namespace_id)}）")
+
     # 1. 读取现有配置
     resp = session.get(base_url, timeout=(5, 20))
     if resp.status_code == 404:
@@ -47,6 +54,14 @@ def main() -> int:
         return 1
     if not resp.ok:
         print(f"❌ 读取 BPB KV 失败：HTTP {resp.status_code} {resp.text[:300]}")
+        if resp.status_code in (401, 403):
+            # 用当前运行环境里的 Token 调 verify 接口，定位是 Token 本身无效还是 Account ID/权限不匹配
+            v = session.get("https://api.cloudflare.com/client/v4/user/tokens/verify", timeout=(5, 20))
+            print(f"🔍 当前 GitHub Secret 中的 Token 调 verify 接口结果：HTTP {v.status_code} {v.text[:300]}")
+            if v.ok and v.json().get("success"):
+                print("🧭 诊断结论：Token 本身在 GitHub 中有效！报 401/403 是因为【CF_ACCOUNT_ID 填错】（注意必须是 Account ID，不是 Zone ID / KV ID）或【Token 的 Account Resources 没包含该账户】。")
+            else:
+                print("🧭 诊断结论：GitHub Secret CF_API_TOKEN 里保存的字符串本身不是有效的 API Token（与本地测通的 Token 不一致，可能没保存成功或复制了别的内容）。")
         return 1
 
     try:
