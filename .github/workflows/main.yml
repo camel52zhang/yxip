@@ -14,7 +14,7 @@ jobs:
 
     steps:
     # 关键修改点1：带token检出
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v5
       with:
         token: ${{ secrets.GITHUB_TOKEN }}  # 注入认证信息
         fetch-depth: 0  # 获取完整提交历史
@@ -28,9 +28,9 @@ jobs:
         git pull origin main  # 普通拉取最新代码
 
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v6
       with:
-        python-version: '3.9'
+        python-version: '3.12'
 
     - name: Install dependencies
       run: |
