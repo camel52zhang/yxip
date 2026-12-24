@@ -31,6 +31,14 @@ jobs:
     - name: Run script
       run: python "${{ github.workspace }}/collect_ips.py"
 
+    # 自动同步到 BPB Panel（未配置 Secrets 时自动跳过）
+    - name: Sync Clean IPs to BPB Panel KV
+      env:
+        CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+        CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      run: python "${{ github.workspace }}/sync_to_bpb_kv.py"
+
     # 智能提交逻辑（ip.txt 无变化或脚本失败时不提交）
     - name: Commit and push changes
       run: |
