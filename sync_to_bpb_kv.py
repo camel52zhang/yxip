@@ -22,6 +22,10 @@ def main() -> int:
     account_id = os.environ.get("CF_ACCOUNT_ID", "").strip()
     namespace_id = os.environ.get("CF_KV_NAMESPACE_ID", "").strip()
     api_token = os.environ.get("CF_API_TOKEN", "").strip()
+    # 容错处理：剥掉误粘贴的首尾引号及 "Bearer " 前缀
+    api_token = api_token.strip("'\"").strip()
+    if api_token.lower().startswith("bearer "):
+        api_token = api_token[7:].strip()
 
     if not (account_id and namespace_id and api_token):
         print("ℹ️ 未配置 CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID / CF_API_TOKEN，跳过同步到 BPB KV（不影响 ip.txt 更新）。")
