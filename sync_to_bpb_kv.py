@@ -34,6 +34,7 @@ def get_namespaces(session: requests.Session, account_id: str):
         timeout=(5, 20),
     )
     if not r.ok:
+        print(f"      GET namespaces 失败详情：HTTP {r.status_code} {r.text[:250]}")
         return False, []
     try:
         data = r.json().get("result") or []
@@ -71,11 +72,11 @@ def main() -> int:
     candidate_accounts = [account_id]
     try:
         acc_resp = session.get(f"{API_BASE}/accounts", params={"per_page": 50}, timeout=(5, 20))
+        print(f"   GET /accounts 返回：HTTP {acc_resp.status_code} {acc_resp.text[:250]}")
         if acc_resp.ok:
             for a in (acc_resp.json().get("result") or []):
                 aid = a.get("id")
                 aname = a.get("name")
-                print(f"   Token 可见账户：{aname} ({aid})")
                 if aid and aid not in candidate_accounts:
                     candidate_accounts.append(aid)
     except Exception as e:
