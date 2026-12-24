@@ -2,9 +2,11 @@ name: Update IP List
 
 on:
   schedule:
-    - cron: '0 1,13 * * *'  # 每天UTC 1:00和13:00
+    - cron: '17 */3 * * *'  # 每3小时一次（UTC 每3小时的第17分，避开整点调度高峰；北京时间 08:17/11:17/14:17/17:17/20:17/23:17/02:17/05:17）
   workflow_dispatch:        # 保留手动触发
   push:
+    branches:
+      - main
 
 jobs:
   update-ip-list:
@@ -13,47 +15,49 @@ jobs:
       contents: write  # 写入权限必须保留
 
     steps:
-    # 关键修改点1：带token检出
     - uses: actions/checkout@v5
       with:
-        token: ${{ secrets.GITHUB_TOKEN }}  # 注入认证信息
         fetch-depth: 0  # 获取完整提交历史
-
-    # 关键修改点2：先同步最新代码
-    - name: Pre-sync repository
-      run: |
-        git config --global user.email "tianshideyou@proton.me"
-        git config --global user.name "tianshipapa"
-        git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/camel52zhang/yxip.git
-        git pull origin main  # 普通拉取最新代码
 
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
         python-version: '3.12'
+        cache: 'pip'
 
     - name: Install dependencies
-      run: |
-        pip install requests beautifulsoup4
+      run: pip install -r requirements.txt
 
     - name: Run script
-      run: python ${{ github.workspace }}/collect_ips.py
+      run: python "${{ github.workspace }}/collect_ips.py"
 
-    # 关键修改点3：智能提交逻辑
+    # 智能提交逻辑（ip.txt 无变化或脚本失败时不提交）
     - name: Commit and push changes
       run: |
-        # 检测文件变化
+        git config user.email "tianshideyou@proton.me"
+        git config user.name "tianshipapa"
+
         if [ -n "$(git status --porcelain -- ip.txt)" ]; then
           git add ip.txt
           git commit -m "Automatic update: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          
-          # 带重试的推送机制
-          for i in {1..3}; do
-            git pull --rebase origin main && break || sleep 5
+
+          pushed=false
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              pushed=true
+              break
+            fi
+            echo "⚠️ 第 $i 次同步/推送失败，5 秒后重试..."
+            git rebase --abort 2>/dev/null || true
+            sleep 5
           done
-          
-          git push origin HEAD:main
-          echo "✅ 更新推送成功"
+
+          if [ "$pushed" = "true" ]; then
+            echo "✅ 更新推送成功"
+          else
+            echo "❌ 多次重试后推送仍失败"
+            exit 1
+          fi
         else
           echo "🔄 未检测到IP变化"
         fi
